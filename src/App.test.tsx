@@ -98,6 +98,21 @@ describe('App', () => {
     expect(screen.getByText(/does not match the expected page structure/)).toBeTruthy();
   });
 
+  it.each([Infinity, NaN])('rejects a numeric listing ID of %s', async (numericId) => {
+    const invalidPage = pageResponse({
+      results: [{ listing: { address: '12 Example Street', id: numericId } }],
+    });
+    vi.spyOn(JSON, 'parse').mockReturnValue(invalidPage);
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: async () => 'mock API response',
+    } as Response);
+    render(<App />);
+    expect(await screen.findByText('Search request failed')).toBeTruthy();
+    expect(screen.getByText(/does not match the expected page structure/)).toBeTruthy();
+  });
+
   it.each([
     ['null result entry', { results: [null] }],
     ['negative page index', { page: -1 }],
@@ -175,5 +190,28 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(await screen.findByText('No listings on this page')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Go to the last available page/ })).toBeTruthy();
+  });
+
+  it('uses the API page for ranks, summary, page display, and subsequent navigation', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse(pageResponse({ totalPages: 3, hasNext: true })))
+      .mockResolvedValueOnce(jsonResponse(pageResponse({ page: 1, totalPages: 3, hasPrevious: true, hasNext: true })))
+      .mockResolvedValueOnce(jsonResponse(pageResponse({ page: 1, totalElements: 12, totalPages: 2, hasPrevious: true, hasNext: false })));
+    render(<App />);
+    await screen.findByText('12 Example Street');
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await screen.findByText('12 Example Street');
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+
+    expect(await screen.findByText('#07')).toBeTruthy();
+    expect(document.querySelector('.page-count')?.textContent).toBe('Page 2 of 2');
+    expect(document.querySelector('.pagination-summary')?.textContent).toContain('7–12');
+    expect(document.querySelector('.pagination-summary')?.textContent).toContain('12');
+    expect(screen.getByRole('button', { name: 'Next page' }).hasAttribute('disabled')).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
+    const previousPageRequest = vi.mocked(fetch).mock.calls[3][0] as URL;
+    expect(new URL(previousPageRequest.toString()).searchParams.get('page')).toBe('0');
   });
 });

@@ -142,7 +142,8 @@ function isListing(value: unknown): value is Listing {
   const numericFields = ['price', 'bedrooms', 'bathrooms', 'sqft'];
   if (!textFields.every((field) => isOptionalText(value[field]))) return false;
   if (!numericFields.every((field) => isOptionalFiniteNumber(value[field]))) return false;
-  return value.id === undefined || value.id === null || typeof value.id === 'string' || typeof value.id === 'number';
+  return value.id === undefined || value.id === null || typeof value.id === 'string' ||
+    (typeof value.id === 'number' && Number.isFinite(value.id));
 }
 
 /** Validate an optional backend score against its documented 0–100 range. */
@@ -333,12 +334,14 @@ function App(): ReactNode {
   const totalElements = data?.totalElements ?? 0;
   /** Number of result pages reported by the API. */
   const totalPages = data?.totalPages ?? 0;
+  /** Current zero-based page from the latest API response, falling back before data exists. */
+  const currentPage = data?.page ?? page;
   /** Page size reported by the API, falling back to the selected form value. */
   const pageSize = data?.pageSize ?? Number(appliedFilters.pageSize);
   /** One-based index of the first result displayed on this page. */
-  const startItem = totalElements === 0 ? 0 : page * pageSize + 1;
+  const startItem = totalElements === 0 ? 0 : currentPage * pageSize + 1;
   /** One-based index of the last result displayed on this page. */
-  const endItem = Math.min((page + 1) * pageSize, totalElements);
+  const endItem = Math.min((currentPage + 1) * pageSize, totalElements);
 
   /** Count populated filters while ignoring whitespace-only city and keyword inputs. */
   const activeFilterCount = useMemo(() => {
@@ -385,7 +388,7 @@ function App(): ReactNode {
 
   /** Navigate to a valid page while preventing moves during active requests. */
   function goToPage(nextPage: number) {
-    if (loading || nextPage < 0 || nextPage >= totalPages || nextPage === page) return;
+    if (loading || nextPage < 0 || nextPage >= totalPages || nextPage === currentPage) return;
     setPage(nextPage);
   }
 
@@ -507,7 +510,7 @@ function App(): ReactNode {
           {!loading && !error && data && totalElements > 0 && listings.length === 0 && (
             <div className="state-card empty-card">
               <div className="state-icon empty-icon"><HouseSearchIcon /></div>
-              <div className="state-content"><h3>No listings on this page</h3><p>The catalog may have changed since this page was requested.</p>{totalPages > 0 && page >= totalPages && <button type="button" className="secondary-button" onClick={() => goToPage(totalPages - 1)}>Go to the last available page <ChevronLeftIcon /></button>}</div>
+            <div className="state-content"><h3>No listings on this page</h3><p>The catalog may have changed since this page was requested.</p>{totalPages > 0 && currentPage >= totalPages && <button type="button" className="secondary-button" onClick={() => goToPage(totalPages - 1)}>Go to the last available page <ChevronLeftIcon /></button>}</div>
             </div>
           )}
 
@@ -515,16 +518,16 @@ function App(): ReactNode {
             <>
               <div className="listing-list">
                 {listings.map((result, index) => (
-                  <ListingCard key={`${result.listing?.source ?? 'source'}-${result.listing?.id ?? index}`} result={result} rank={page * pageSize + index + 1} />
+                  <ListingCard key={`${result.listing?.source ?? 'source'}-${result.listing?.id ?? index}`} result={result} rank={currentPage * pageSize + index + 1} />
                 ))}
               </div>
 
               <div className="pagination-bar">
                 <span className="pagination-summary">Showing <strong>{formatNumber(startItem)}–{formatNumber(endItem)}</strong> of <strong>{formatNumber(totalElements)}</strong></span>
                 <div className="pagination-controls">
-                  <button type="button" className="page-button page-arrow" onClick={() => goToPage(page - 1)} disabled={!data?.hasPrevious || loading} aria-label="Previous page"><ChevronLeftIcon /></button>
-                  <span className="page-count">Page <strong>{page + 1}</strong> of <strong>{Math.max(totalPages, 1)}</strong></span>
-                  <button type="button" className="page-button page-arrow" onClick={() => goToPage(page + 1)} disabled={!data?.hasNext || loading} aria-label="Next page"><ChevronRightIcon /></button>
+                  <button type="button" className="page-button page-arrow" onClick={() => goToPage(currentPage - 1)} disabled={!data?.hasPrevious || loading} aria-label="Previous page"><ChevronLeftIcon /></button>
+                  <span className="page-count">Page <strong>{currentPage + 1}</strong> of <strong>{Math.max(totalPages, 1)}</strong></span>
+                  <button type="button" className="page-button page-arrow" onClick={() => goToPage(currentPage + 1)} disabled={!data?.hasNext || loading} aria-label="Next page"><ChevronRightIcon /></button>
                 </div>
               </div>
             </>
