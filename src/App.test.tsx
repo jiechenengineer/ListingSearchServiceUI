@@ -63,6 +63,13 @@ describe('App', () => {
     expect(screen.getByText('86.0%')).toBeTruthy();
   });
 
+  it('shows loading placeholders and disables search while the API request is pending', () => {
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise(() => undefined));
+    render(<App />);
+    expect(screen.getByLabelText('Loading listings')).toBeTruthy();
+    expect((screen.getByRole('button', { name: /Search listings/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('shows dashes for null scores without coercing null to zero', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(pageResponse({
       results: [{ listing: { address: '12 Example Street' }, relevanceScore: null, budgetFitScore: null, recencyScore: null }],

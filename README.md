@@ -147,6 +147,35 @@ public class WebCorsConfiguration implements WebMvcConfigurer {
 
 Use the actual deployed frontend origin in production; do not use `*` when credentials are involved.
 
+## Testing
+
+Install project dependencies, then run the complete automated suite:
+
+```bash
+npm install
+npm test
+```
+
+`npm test` runs Vitest once in a jsdom browser environment. Component and API tests use mocked HTTP responses, so they do not require Spring Boot to be running.
+
+The suite is organized by the behavior under test:
+
+| Test file | Coverage |
+|---|---|
+| `src/App.test.tsx` | Main page rendering, loading state, response validation, applied filters, request errors, retries, API-corrected pagination, and empty pages |
+| `src/components/SearchForm.test.tsx` | Search inputs, controlled values, change/submit/reset events, and loading disablement. Form validation feedback is also covered through the App tests. |
+| `src/components/ListingCard.test.tsx` | Listing fields, currency/date/score formatting, missing-value fallbacks, and safe status classes |
+| `src/components/Pagination.test.tsx` | API page ranges, navigation callbacks, disabled boundaries, and loading behavior |
+| `src/api/listingApi.test.ts` | Query construction, successful responses, HTTP errors, malformed JSON/response shapes, and network failures |
+| `src/components/ErrorMessage.test.tsx` | Error text and conditional retry behavior |
+
+Before submitting a change, run the tests and production build:
+
+```bash
+npm test
+npm run build
+```
+
 ## Build and preview
 
 ```bash
