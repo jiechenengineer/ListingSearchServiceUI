@@ -111,6 +111,22 @@ Without a target budget, the backend uses the recency score as the relevance sco
 - Empty results, invalid frontend input, HTTP/API errors, unexpected JSON responses, and network failures have separate user-facing states.
 - Requests are aborted when a newer search supersedes them or the component unmounts.
 
+## Design trade-offs
+
+The UI keeps search and ranking decisions on the Spring API. That gives the frontend one source of truth for catalog filtering, ordering, and page totals, while tying searches to API availability and the API response contract.
+
+| Choice | Benefit | Cost or constraint |
+|---|---|---|
+| Backend-owned filtering and ranking | Search results and relevance scores follow the service rules consistently, including across clients. | Search depends on a running, reachable API; the UI cannot provide offline or fixture-based results. |
+| Runtime validation of API responses | Invalid shapes are caught before rendering, protecting the component tree from malformed fields. | The frontend must update its validator and types when the API contract evolves. Validation also adds code to the request path. |
+| API-owned pagination metadata | The displayed page, item ranks, and ranges follow the page the server actually returned, including when the catalog changes. | Page boundaries can move as the catalog changes between requests, so users may see refreshed results or an empty-page recovery message. |
+| Separate draft and applied filter state | Users can edit several fields before starting one search; invalid edits don’t silently replace the current query. | The form may temporarily show values that aren’t represented by the currently displayed results until Search is submitted. |
+| Abort superseded requests | A slow earlier request cannot replace the results for newer filters or navigation. | Aborted requests do not complete their loading/error updates; the next active request owns those states. |
+| Split UI into focused components and helpers | Search fields, cards, result lists, pagination, errors, API handling, and formatting can be changed and tested in isolation. | Props and module boundaries add some wiring, and a UI change spanning several concerns may touch multiple files. |
+| Mirror ranking weights in the frontend | The ranking explanation can describe the backend formula to users. | The 65/35 weights exist in both the UI and Spring service; they must be updated together. The backend remains authoritative for scoring. |
+| Mock HTTP in automated tests | Tests are fast, deterministic, and cover malformed responses and failure paths without a backend process. | Mocks cannot detect deployment-level CORS, proxy, or backend integration issues; those still need an environment with the real service. |
+| Vite development proxy | Local browser requests can use the frontend origin and avoid configuring local CORS. | The proxy only runs in development; production needs a configured API origin or same-origin reverse proxy, plus suitable CORS policy when cross-origin. |
+
 ## API URL configuration
 
 ### Local development (default)
